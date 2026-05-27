@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Herramienta Comité CHE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        /* Toggle Switch Styles */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #10B981;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #10B981;
+        }
+        .toggle-checkbox {
+            right: 0;
+            z-index: 1;
+            border-color: #e5e7eb;
+            transition: all 0.3s;
+        }
+        .toggle-label {
+            width: 3rem;
+            height: 1.5rem;
+            background-color: #e5e7eb;
+            border-radius: 9999px;
+            transition: all 0.3s;
+        }
+        
+        /* Custom scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        .hospital-blue { color: #005A9C; }
+        .hospital-green { color: #00A650; }
+        .bg-hospital-blue { background-color: #005A9C; }
+        .bg-hospital-green { background-color: #00A650; }
+        
+        /* Tab Transitions */
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        .tab-content.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Custom Radio Buttons for Voting */
+        .vote-radio:checked + label.yes { background-color: #10B981; color: white; border-color: #10B981; }
+        .vote-radio:checked + label.no { background-color: #EF4444; color: white; border-color: #EF4444; }
+        .vote-radio:checked + label.abs { background-color: #6B7280; color: white; border-color: #6B7280; }
+    </style>
+</head>
+<body class="text-gray-800 p-2 md:p-6 h-screen flex flex-col">
+
+    <div class="max-w-6xl mx-auto w-full bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden flex flex-col flex-1 max-h-[95vh]">
+        
+        <!-- NAVEGACIÓN DE PESTAÑAS -->
+        <div class="flex border-b border-gray-200 bg-slate-50">
+            <button onclick="switchTab('quorum')" id="btn-tab-quorum" class="flex-1 py-4 text-center font-bold text-lg border-b-4 border-hospital-blue text-hospital-blue transition-colors bg-white">
+                <i class="fa-solid fa-clipboard-user mr-2"></i> 1. Verificación de Quórum
+            </button>
+            <button onclick="switchTab('acta')" id="btn-tab-acta" class="flex-1 py-4 text-center font-bold text-lg border-b-4 border-transparent text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-colors">
+                <i class="fa-solid fa-file-signature mr-2"></i> 2. Aprobación de Acta
+            </button>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 1: QUÓRUM -->
+        <!-- ========================================== -->
+        <div id="tab-quorum" class="tab-content active flex-col md:flex-row flex-1 overflow-hidden">
+            
+            <!-- Lista Deslizable -->
+            <div class="w-full md:w-2/3 flex flex-col border-r border-gray-200">
+                <div class="bg-gray-100 px-4 py-2 flex justify-between items-center text-sm font-semibold text-gray-600 border-b">
+                    <span>Integrantes del Comité (15)</span>
+                    <span>Asistencia</span>
+                </div>
+                <div class="flex-1 overflow-y-auto custom-scrollbar bg-white" id="membersListContainer">
+                    <!-- Miembros generados por JS -->
+                </div>
+            </div>
+
+            <!-- Panel de Resultados -->
+            <div class="w-full md:w-1/3 bg-slate-50 p-6 flex flex-col justify-center border-t md:border-t-0 border-gray-200 shadow-inner z-10">
+                <h3 class="text-center font-bold text-gray-700 mb-6 uppercase tracking-wider">Estado de la Sesión</h3>
+                
+                <div class="space-y-4 mb-8">
+                    <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-semibold text-gray-700 text-sm">Mitad más uno (Mín. 8)</span>
+                            <span id="badge-cond1" class="px-2 py-1 rounded text-xs font-bold bg-red-100 text-red-700">FALTA</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="progress-bar" class="bg-hospital-blue h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <p class="text-right text-xs text-gray-500 mt-1"><span id="count-display" class="font-bold text-gray-700">0</span> / 15</p>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+                        <div class="flex justify-between items-center">
+                            <span class="font-semibold text-gray-700 text-sm">Presencia Directiva <i class="fa-solid fa-circle-info text-blue-400 ml-1" title="Gerente o Subgerente"></i></span>
+                            <span id="badge-cond2" class="px-2 py-1 rounded text-xs font-bold bg-red-100 text-red-700">FALTA</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="quorum-result" class="p-6 rounded-xl text-center bg-red-50 border-2 border-red-200 transition-all transform duration-300 mt-auto">
+                    <i id="quorum-icon" class="fa-solid fa-hand-paper text-4xl text-red-400 mb-2 block"></i>
+                    <h3 id="quorum-title" class="font-black text-red-700 text-2xl">SIN QUÓRUM</h3>
+                    <p id="quorum-count" class="text-sm text-red-600 font-medium mt-2">No se puede iniciar la reunión.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 2: ACTA (LISTA DE VOTACIÓN) -->
+        <!-- ========================================== -->
+        <div id="tab-acta" class="tab-content flex-col bg-slate-50 flex-1 overflow-hidden">
+            
+            <div class="flex flex-col md:flex-row h-full">
+                
+                <!-- Columna Izquierda: Detalles y Resultados Finales -->
+                <div class="w-full md:w-1/3 p-6 flex flex-col border-r border-gray-200 bg-white">
+                    <div class="mb-6">
+                        <h4 class="font-bold text-lg text-hospital-blue mb-2"><i class="fa-solid fa-envelope-open-text mr-2"></i>Acta a aprobar</h4>
+                        <p class="text-sm text-gray-600 font-medium">Acta comité CHE 4 trimestre 2025</p>
+                        <p class="text-xs text-gray-500 mt-1">Enviada por: sst@hospitaldenemocon.gov.co</p>
+                    </div>
+
+                    <div class="bg-slate-50 p-6 rounded-xl border border-slate-200 shadow-inner mt-auto">
+                        <h3 class="text-center font-bold text-gray-700 mb-4 uppercase tracking-wider text-sm border-b pb-2">Resultados de la Votación</h3>
+                        
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="font-semibold text-green-600"><i class="fa-solid fa-check mr-2"></i>A favor:</span>
+                                <span id="res-yes" class="font-black text-lg text-gray-800">0</span>
+                            </div>
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="font-semibold text-red-500"><i class="fa-solid fa-xmark mr-2"></i>En contra:</span>
+                                <span id="res-no" class="font-black text-lg text-gray-800">0</span>
+                            </div>
+                            <div class="flex justify-between items-center text-sm pb-3 border-b">
+                                <span class="font-semibold text-gray-500"><i class="fa-solid fa-minus mr-2"></i>Abstención/No Vota:</span>
+                                <span id="res-abs" class="font-black text-lg text-gray-800">0</span>
+                            </div>
+                            <div class="flex justify-between items-center pt-2">
+                                <span class="font-bold text-hospital-blue">Total Presentes:</span>
+                                <span id="res-total" class="font-black text-xl text-hospital-blue">0</span>
+                            </div>
+                        </div>
+
+                        <div id="final-decision" class="mt-6 p-3 rounded-lg text-center font-bold text-sm bg-gray-200 text-gray-600 transition-colors">
+                            Esperando votos...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna Derecha: Lista Nominal de Votación -->
+                <div class="w-full md:w-2/3 flex flex-col">
+                    <div class="bg-hospital-blue text-white px-6 py-3 flex justify-between items-center">
+                        <span class="font-semibold"><i class="fa-solid fa-list-check mr-2"></i>Votación Nominal (Solo asistentes)</span>
+                        <span class="text-xs bg-white/20 px-2 py-1 rounded">Los ausentes no aparecen aquí</span>
+                    </div>
+                    
+                    <div class="flex-1 overflow-y-auto custom-scrollbar bg-slate-50 p-4" id="votingListContainer">
+                        <!-- Votantes generados por JS -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 0. LÓGICA DE PESTAÑAS ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+
+            const btnQuorum = document.getElementById('btn-tab-quorum');
+            const btnActa = document.getElementById('btn-tab-acta');
+
+            if(tabId === 'quorum') {
+                btnQuorum.className = "flex-1 py-4 text-center font-bold text-lg border-b-4 border-hospital-blue text-hospital-blue transition-colors bg-white";
+                btnActa.className = "flex-1 py-4 text-center font-bold text-lg border-b-4 border-transparent text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-colors";
+            } else {
+                btnActa.className = "flex-1 py-4 text-center font-bold text-lg border-b-4 border-hospital-blue text-hospital-blue transition-colors bg-white";
+                btnQuorum.className = "flex-1 py-4 text-center font-bold text-lg border-b-4 border-transparent text-gray-400 hover:text-gray-600 hover:bg-slate-100 transition-colors";
+                
+                // Actualizar la lista de votantes al entrar a la pestaña de acta
+                updateVotingList();
+            }
+        }
+
+
+        // --- 1. DATOS COMPARTIDOS ---
+        const members = [
+            { id: 1, name: "Paola Andrea Echeverri Gómez", role: "Gerente", isLeader: true, present: false, vote: 'abs' },
+            { id: 2, name: "Jairo Miguel Martínez Sabio", role: "Subgerente Científico", isLeader: true, present: false, vote: 'abs' },
+            { id: 3, name: "Néstor Armando Castañeda", role: "Subgerente Adm.", isLeader: true, present: false, vote: 'abs' },
+            { id: 4, name: "Jeimy Liseth Montes Sánchez", role: "Coord. Emergencia", isLeader: false, present: false, vote: 'abs' },
+            { id: 5, name: "Freddy Mahecha", role: "Líder de Talento Humano", isLeader: false, present: false, vote: 'abs' },
+            { id: 6, name: "Consuelo Casallas", role: "Enfermero Jefe Urgencias", isLeader: false, present: false, vote: 'abs' },
+            { id: 7, name: "Eduar Leandro Montaño", role: "Líder del SG-SST", isLeader: false, present: false, vote: 'abs' },
+            { id: 8, name: "Helvert Fernando Moreno", role: "Profesional Presupuestos", isLeader: false, present: false, vote: 'abs' },
+            { id: 9, name: "Nelson Rivera", role: "Prof. Control Interno", isLeader: false, present: false, vote: 'abs' },
+            { id: 10, name: "Alejandro Caicedo Mora", role: "Portero", isLeader: false, present: false, vote: 'abs' },
+            { id: 11, name: "Leonor Solano", role: "Sup. Servicios Generales", isLeader: false, present: false, vote: 'abs' },
+            { id: 12, name: "Mantenimiento", role: "Contratista Externo", isLeader: false, present: false, vote: 'abs' },
+            { id: 13, name: "Lury Lorena Calderón", role: "Líder de Calidad", isLeader: false, present: false, vote: 'abs' },
+            { id: 14, name: "Ingrid Colorado", role: "Líder Ambiente Físico", isLeader: false, present: false, vote: 'abs' },
+            { id: 15, name: "Gina Martínez", role: "Biomédica", isLeader: false, present: false, vote: 'abs' }
+        ];
+
+        const MIN_REQUIRED = Math.floor(members.length / 2) + 1; // 8
+
+        // --- 2. LÓGICA DE QUÓRUM ---
+        function initQuorumList() {
+            const container = document.getElementById('membersListContainer');
+            container.innerHTML = '';
+
+            members.forEach((member) => {
+                const bgClass = member.isLeader ? 'bg-blue-50/50 border-l-4 border-blue-500' : 'border-b border-gray-100 hover:bg-gray-50';
+                const badge = member.isLeader ? '<span class="ml-2 text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm">Directivo</span>' : '';
+                
+                const html = `
+                    <div class="flex items-center justify-between p-4 transition-colors ${bgClass}">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 rounded-full ${member.isLeader ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-400'} flex items-center justify-center text-lg">
+                                <i class="fa-solid ${member.isLeader ? 'fa-user-tie' : 'fa-user'}"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-gray-800 text-sm md:text-base flex items-center">${member.name} ${badge}</h4>
+                                <p class="text-xs text-gray-500">${member.role}</p>
+                            </div>
+                        </div>
+                        <div class="relative inline-block w-12 mr-2 align-middle select-none">
+                            <input type="checkbox" id="toggle-${member.id}" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer" onchange="toggleAttendance(${member.id}, this.checked)"/>
+                            <label for="toggle-${member.id}" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+            calculateQuorum();
+        }
+
+        function toggleAttendance(id, isChecked) {
+            const member = members.find(m => m.id === id);
+            if(member) {
+                member.present = isChecked;
+                // Si la persona se marca ausente, su voto vuelve a ser "abs" (abstención/no vota)
+                if(!isChecked) member.vote = 'abs'; 
+            }
+            calculateQuorum();
+        }
+
+        function calculateQuorum() {
+            let presentCount = 0;
+            let leaderPresent = false;
+
+            members.forEach(member => {
+                if (member.present) {
+                    presentCount++;
+                    if (member.isLeader) leaderPresent = true;
+                }
+            });
+
+            // Actualizar contadores
+            document.getElementById('count-display').innerText = presentCount;
+            document.getElementById('progress-bar').style.width = `${Math.min((presentCount / members.length) * 100, 100)}%`;
+            
+            const cond1Met = presentCount >= MIN_REQUIRED;
+
+            // Actualizar Badges
+            const b1 = document.getElementById('badge-cond1');
+            b1.className = cond1Met ? "px-3 py-1 rounded text-xs font-bold bg-green-100 text-green-700" : "px-3 py-1 rounded text-xs font-bold bg-red-100 text-red-700";
+            b1.innerText = cond1Met ? "CUMPLE" : "FALTA";
+
+            const b2 = document.getElementById('badge-cond2');
+            b2.className = leaderPresent ? "px-3 py-1 rounded text-xs font-bold bg-green-100 text-green-700" : "px-3 py-1 rounded text-xs font-bold bg-red-100 text-red-700";
+            b2.innerText = leaderPresent ? "CUMPLE" : "FALTA";
+
+            // Resultado Final
+            const resultPanel = document.getElementById('quorum-result');
+            const resultTitle = document.getElementById('quorum-title');
+            const resultCount = document.getElementById('quorum-count');
+            const resultIcon = document.getElementById('quorum-icon');
+
+            if (cond1Met && leaderPresent) {
+                resultPanel.className = "p-6 rounded-xl text-center bg-green-100 border-2 border-green-400 transition-all transform scale-105 duration-300 mt-auto shadow-lg";
+                resultIcon.className = "fa-solid fa-thumbs-up text-5xl text-green-500 mb-3 block animate-bounce";
+                resultTitle.className = "font-black text-green-700 text-3xl";
+                resultTitle.innerText = "¡HAY QUÓRUM!";
+                resultCount.className = "text-sm text-green-700 font-bold mt-2";
+                resultCount.innerText = "Puedes dar inicio oficial a la reunión.";
+            } else {
+                resultPanel.className = "p-6 rounded-xl text-center bg-red-50 border-2 border-red-200 transition-all transform duration-300 mt-auto";
+                resultIcon.className = "fa-solid fa-hand-paper text-4xl text-red-400 mb-2 block";
+                resultTitle.className = "font-black text-red-700 text-2xl";
+                resultTitle.innerText = "SIN QUÓRUM";
+                resultCount.className = "text-sm text-red-600 font-medium mt-2";
+                
+                if(!cond1Met && !leaderPresent) {
+                    resultCount.innerText = `Faltan personas y falta al menos un directivo.`;
+                } else if (!cond1Met) {
+                    resultCount.innerText = `Hay directivo, pero faltan ${MIN_REQUIRED - presentCount} personas más.`;
+                } else if (!leaderPresent) {
+                    resultCount.innerText = "Falta obligatoriamente Gerente o Subgerente.";
+                }
+            }
+        }
+
+        // --- 3. LÓGICA DE VOTACIÓN NOMINAL ---
+        function updateVotingList() {
+            const container = document.getElementById('votingListContainer');
+            container.innerHTML = '';
+            
+            const presentMembers = members.filter(m => m.present);
+
+            if(presentMembers.length === 0) {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-gray-400">
+                        <i class="fa-solid fa-users-slash text-4xl mb-3"></i>
+                        <p class="font-medium text-lg">No hay asistentes marcados.</p>
+                        <p class="text-sm">Ve a la pestaña de Quórum para pasar lista primero.</p>
+                    </div>`;
+                updateVotingResults();
+                return;
+            }
+
+            presentMembers.forEach(member => {
+                // Generar los botones tipo radio para cada persona
+                const isYes = member.vote === 'yes' ? 'checked' : '';
+                const isNo = member.vote === 'no' ? 'checked' : '';
+                const isAbs = member.vote === 'abs' ? 'checked' : '';
+
+                const html = `
+                    <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+                        <div class="flex items-center gap-3 w-full sm:w-1/2">
+                            <div class="w-8 h-8 rounded-full bg-blue-50 text-hospital-blue flex items-center justify-center font-bold text-xs">
+                                ${member.name.charAt(0)}
+                            </div>
+                            <div>
+                                <p class="font-bold text-sm text-gray-800 leading-tight">${member.name}</p>
+                                <p class="text-[10px] text-gray-500">${member.role}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex gap-1 w-full sm:w-auto bg-gray-100 p-1 rounded-lg border border-gray-200">
+                            <!-- Sí -->
+                            <input type="radio" id="vote-yes-${member.id}" name="vote-${member.id}" value="yes" class="vote-radio hidden" ${isYes} onchange="registerVote(${member.id}, 'yes')">
+                            <label for="vote-yes-${member.id}" class="yes flex-1 sm:flex-none cursor-pointer px-3 py-1.5 rounded-md text-xs font-bold text-gray-500 border border-transparent text-center hover:bg-gray-200 transition-colors">
+                                Sí
+                            </label>
+                            
+                            <!-- No -->
+                            <input type="radio" id="vote-no-${member.id}" name="vote-${member.id}" value="no" class="vote-radio hidden" ${isNo} onchange="registerVote(${member.id}, 'no')">
+                            <label for="vote-no-${member.id}" class="no flex-1 sm:flex-none cursor-pointer px-3 py-1.5 rounded-md text-xs font-bold text-gray-500 border border-transparent text-center hover:bg-gray-200 transition-colors">
+                                No
+                            </label>
+
+                            <!-- Abstención (Por defecto) -->
+                            <input type="radio" id="vote-abs-${member.id}" name="vote-${member.id}" value="abs" class="vote-radio hidden" ${isAbs} onchange="registerVote(${member.id}, 'abs')">
+                            <label for="vote-abs-${member.id}" class="abs flex-1 sm:flex-none cursor-pointer px-3 py-1.5 rounded-md text-xs font-bold text-gray-500 border border-transparent text-center hover:bg-gray-200 transition-colors" title="No vota / Abstención">
+                                N/V
+                            </label>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+            updateVotingResults();
+        }
+
+        function registerVote(memberId, voteType) {
+            const member = members.find(m => m.id === memberId);
+            if(member) {
+                member.vote = voteType;
+            }
+            updateVotingResults();
+        }
+
+        function updateVotingResults() {
+            const presentMembers = members.filter(m => m.present);
+            const totalPresent = presentMembers.length;
+            
+            let yesCount = 0;
+            let noCount = 0;
+            let absCount = 0;
+
+            presentMembers.forEach(m => {
+                if(m.vote === 'yes') yesCount++;
+                if(m.vote === 'no') noCount++;
+                if(m.vote === 'abs') absCount++;
+            });
+
+            document.getElementById('res-yes').innerText = yesCount;
+            document.getElementById('res-no').innerText = noCount;
+            document.getElementById('res-abs').innerText = absCount;
+            document.getElementById('res-total').innerText = totalPresent;
+
+            const decisionPanel = document.getElementById('final-decision');
+            
+            if (totalPresent === 0) {
+                decisionPanel.className = "mt-6 p-3 rounded-lg text-center font-bold text-sm bg-gray-200 text-gray-600";
+                decisionPanel.innerText = "Sin quórum / Sin asistentes";
+                return;
+            }
+
+            // Lógica de aprobación: Si los votos 'Sí' son la mayoría de los votos emitidos (ignorando abstenciones)
+            // Opcionalmente, puedes exigir que los 'Sí' sean la mitad más uno del total de presentes.
+            // Para este caso, usaremos: Si "Sí" es mayor que "No" y hay al menos 1 "Sí".
+            
+            if (yesCount > noCount) {
+                decisionPanel.className = "mt-6 p-3 rounded-lg text-center font-bold text-sm bg-green-100 text-green-700 border border-green-300";
+                decisionPanel.innerHTML = '<i class="fa-solid fa-file-circle-check mr-2"></i>ACTA APROBADA';
+            } else if (noCount >= yesCount && noCount > 0) {
+                decisionPanel.className = "mt-6 p-3 rounded-lg text-center font-bold text-sm bg-red-100 text-red-700 border border-red-300";
+                decisionPanel.innerHTML = '<i class="fa-solid fa-file-circle-xmark mr-2"></i>ACTA RECHAZADA';
+            } else {
+                decisionPanel.className = "mt-6 p-3 rounded-lg text-center font-bold text-sm bg-yellow-100 text-yellow-700 border border-yellow-300";
+                decisionPanel.innerHTML = '<i class="fa-solid fa-scale-unbalanced mr-2"></i>Pendiente de decisión / Empate';
+            }
+        }
+
+        // Inicializar
+        window.onload = () => {
+            initQuorumList();
+        };
+    </script>
+</body>
+</html>
